@@ -1,0 +1,58 @@
+import { Translations } from "./en"
+
+const id: Translations = {
+  common: {
+    ok: "Oke",
+    cancel: "Batal",
+    back: "Kembali",
+    learnMore: "Pelajari lebih lanjut",
+  },
+  tabs: {
+    home: "Beranda",
+    explore: "Jelajahi",
+    settings: "Pengaturan",
+  },
+  settingsScreen: {
+    title: "Pengaturan",
+    language: "Bahasa",
+    languageEn: "Inggris",
+    languageId: "Indonesia",
+  },
+  homeScreen: {
+    welcome: "Selamat datang!",
+    step1Title: "Langkah 1: Coba",
+    step1Description:
+      "Edit app/(tabs)/index.tsx untuk melihat perubahan. Tekan {{devKey}} untuk membuka alat pengembang.",
+    step2Title: "Langkah 2: Jelajahi",
+    step2Description:
+      "Ketuk tab Jelajahi untuk mempelajari lebih lanjut tentang apa yang ada di aplikasi awal ini.",
+    step3Title: "Langkah 3: Mulai dari awal",
+    step3Description:
+      "Saat siap, jalankan npm run reset-project untuk mendapatkan direktori app yang baru. Ini akan memindahkan app saat ini ke app-example.",
+  },
+  exploreScreen: {
+    title: "Jelajahi",
+    subtitle: "Aplikasi ini menyertakan contoh kode untuk membantu Anda memulai.",
+    fileBasedRouting: "Perutean berbasis file",
+    fileBasedRoutingDescription:
+      "Aplikasi ini memiliki dua layar: app/(tabs)/index.tsx dan app/(tabs)/explore.tsx",
+    fileBasedRoutingLayout:
+      "File layout di app/(tabs)/_layout.tsx menyiapkan navigator tab.",
+    multiPlatform: "Dukungan Android, iOS, dan web",
+    multiPlatformDescription:
+      "Anda dapat membuka proyek ini di Android, iOS, dan web. Untuk membuka versi web, tekan w di terminal yang menjalankan proyek ini.",
+    images: "Gambar",
+    imagesDescription:
+      "Untuk gambar statis, Anda dapat menggunakan sufiks @2x dan @3x untuk menyediakan file untuk kepadatan layar yang berbeda",
+    lightDarkMode: "Komponen mode terang dan gelap",
+    lightDarkModeDescription:
+      "Template ini memiliki dukungan mode terang dan gelap. Hook useColorScheme() memungkinkan Anda memeriksa skema warna pengguna saat ini dan menyesuaikan warna UI.",
+    animations: "Animasi",
+    animationsDescription:
+      "Template ini menyertakan contoh komponen animasi. Komponen components/hello-wave.tsx menggunakan library react-native-reanimated yang powerful untuk membuat animasi lambaian tangan.",
+    animationsIosDescription:
+      "Komponen components/parallax-scroll-view.tsx memberikan efek paralaks untuk gambar header.",
+  },
+}
+
+export default id

@@ -1,0 +1,57 @@
+const en = {
+  common: {
+    ok: "OK",
+    cancel: "Cancel",
+    back: "Back",
+    learnMore: "Learn more",
+  },
+  tabs: {
+    home: "Home",
+    explore: "Explore",
+    settings: "Settings",
+  },
+  settingsScreen: {
+    title: "Settings",
+    language: "Language",
+    languageEn: "English",
+    languageId: "Indonesian",
+  },
+  homeScreen: {
+    welcome: "Welcome!",
+    step1Title: "Step 1: Try it",
+    step1Description:
+      "Edit app/(tabs)/index.tsx to see changes. Press {{devKey}} to open developer tools.",
+    step2Title: "Step 2: Explore",
+    step2Description:
+      "Tap the Explore tab to learn more about what's included in this starter app.",
+    step3Title: "Step 3: Get a fresh start",
+    step3Description:
+      "When you're ready, run npm run reset-project to get a fresh app directory. This will move the current app to app-example.",
+  },
+  exploreScreen: {
+    title: "Explore",
+    subtitle: "This app includes example code to help you get started.",
+    fileBasedRouting: "File-based routing",
+    fileBasedRoutingDescription:
+      "This app has two screens: app/(tabs)/index.tsx and app/(tabs)/explore.tsx",
+    fileBasedRoutingLayout:
+      "The layout file in app/(tabs)/_layout.tsx sets up the tab navigator.",
+    multiPlatform: "Android, iOS, and web support",
+    multiPlatformDescription:
+      "You can open this project on Android, iOS, and the web. To open the web version, press w in the terminal running this project.",
+    images: "Images",
+    imagesDescription:
+      "For static images, you can use the @2x and @3x suffixes to provide files for different screen densities",
+    lightDarkMode: "Light and dark mode components",
+    lightDarkModeDescription:
+      "This template has light and dark mode support. The useColorScheme() hook lets you inspect what the user's current color scheme is, and so you can adjust UI colors accordingly.",
+    animations: "Animations",
+    animationsDescription:
+      "This template includes an example of an animated component. The components/hello-wave.tsx component uses the powerful react-native-reanimated library to create a waving hand animation.",
+    animationsIosDescription:
+      "The components/parallax-scroll-view.tsx component provides a parallax effect for the header image.",
+  },
+}
+
+export default en
+export type Translations = typeof en
