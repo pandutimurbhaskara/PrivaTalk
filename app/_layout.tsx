@@ -1,11 +1,12 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { initI18n } from '@/app/i18n';
+import { useSettingsStore } from '@/app/stores/use-settings-store';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -14,9 +15,13 @@ export const unstable_settings = {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [i18nReady, setI18nReady] = useState(false);
+  const initialLanguage = useRef(useSettingsStore.getState().language);
 
   useEffect(() => {
-    initI18n().then(() => setI18nReady(true));
+    initI18n().then((i18n) => {
+      i18n.changeLanguage(initialLanguage.current);
+      setI18nReady(true);
+    });
   }, []);
 
   if (!i18nReady) return null;
