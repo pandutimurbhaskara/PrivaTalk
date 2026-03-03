@@ -1,11 +1,16 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
+import type { TOptions } from 'i18next';
+import { useTranslation } from 'react-i18next';
 
 import { useThemeColor } from '@/hooks/use-theme-color';
+import type { TxKeyPath } from '@/app/i18n';
 
 export type ThemedTextProps = TextProps & {
   lightColor?: string;
   darkColor?: string;
   type?: 'default' | 'title' | 'defaultSemiBold' | 'subtitle' | 'link';
+  tx?: TxKeyPath;
+  txOptions?: TOptions;
 };
 
 export function ThemedText({
@@ -13,9 +18,14 @@ export function ThemedText({
   lightColor,
   darkColor,
   type = 'default',
+  tx,
+  txOptions,
+  children,
   ...rest
 }: ThemedTextProps) {
+  const { t } = useTranslation();
   const color = useThemeColor({ light: lightColor, dark: darkColor }, 'text');
+  const content = tx ? t(tx, txOptions) : children;
 
   return (
     <Text
@@ -28,8 +38,9 @@ export function ThemedText({
         type === 'link' ? styles.link : undefined,
         style,
       ]}
-      {...rest}
-    />
+      {...rest}>
+      {content}
+    </Text>
   );
 }
 
