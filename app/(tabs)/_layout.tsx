@@ -38,6 +38,13 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="gearshape.fill" color={color} />,
         }}
       />
+      <Tabs.Screen
+        name="resources"
+        options={{
+          title: translate('tabs:resources'),
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name="cpu" color={color} />,
+        }}
+      />
     </Tabs>
   );
 }
