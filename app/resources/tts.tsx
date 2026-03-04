@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,29 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { translate } from '@/app/i18n/translate';
+import { mmkv } from '@/app/stores/storage';
+
+// ─── MMKV helpers ────────────────────────────────────────────────────────────
+
+const MMKV_KEY = 'tts_downloaded_models';
+
+function loadDownloadedModels(): string[] {
+  try {
+    const raw = mmkv.getString(MMKV_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistDownloadedModel(modelName: string) {
+  const existing = loadDownloadedModels();
+  if (!existing.includes(modelName)) {
+    mmkv.set(MMKV_KEY, JSON.stringify([...existing, modelName]));
+  }
+}
+
+// ─── Model config ─────────────────────────────────────────────────────────────
 
 type ModelOption = {
   labelKey: 'ttsScreen:modelSmall' | 'ttsScreen:modelMedium';
@@ -23,45 +46,110 @@ type ModelOption = {
 };
 
 const MODELS: ModelOption[] = [
-  {
-    labelKey: 'ttsScreen:modelSmall',
-    sizeKey: 'ttsScreen:modelSmallSize',
-    value: KOKORO_SMALL,
-  },
-  {
-    labelKey: 'ttsScreen:modelMedium',
-    sizeKey: 'ttsScreen:modelMediumSize',
-    value: KOKORO_MEDIUM,
-  },
+  { labelKey: 'ttsScreen:modelSmall', sizeKey: 'ttsScreen:modelSmallSize', value: KOKORO_SMALL },
+  { labelKey: 'ttsScreen:modelMedium', sizeKey: 'ttsScreen:modelMediumSize', value: KOKORO_MEDIUM },
 ];
+
+// ─── Download worker ──────────────────────────────────────────────────────────
+// Only mounted when the user explicitly triggers a download.
+// Holds the hook so it never auto-starts without user intent.
+
+type WorkerProps = {
+  model: KokoroConfig;
+  onProgress: (p: number) => void;
+  onComplete: (modelName: string) => void;
+  onError: (err: string) => void;
+};
+
+function DownloadWorker({ model, onProgress, onComplete, onError }: WorkerProps) {
+  const tts = useTextToSpeech({ model, voice: KOKORO_VOICE_AF_HEART });
+
+  useEffect(() => {
+    onProgress(tts.downloadProgress);
+  }, [tts.downloadProgress, onProgress]);
+
+  useEffect(() => {
+    if (tts.isReady) onComplete(model.modelName);
+  }, [tts.isReady, model.modelName, onComplete]);
+
+  useEffect(() => {
+    if (tts.error) onError(String(tts.error));
+  }, [tts.error, onError]);
+
+  return null;
+}
+
+// ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function TTSDownloaderScreen() {
   const { t } = useTranslation();
-  const [selectedModel, setSelectedModel] = useState<KokoroConfig>(KOKORO_SMALL);
   const tint = useThemeColor({}, 'tint');
   const icon = useThemeColor({}, 'icon');
 
-  const model = useTextToSpeech({
-    model: selectedModel,
-    voice: KOKORO_VOICE_AF_HEART,
-  });
+  const [downloadedModels, setDownloadedModels] = useState<string[]>(loadDownloadedModels);
+  const [activeDownload, setActiveDownload] = useState<KokoroConfig | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  // Incrementing this key forces DownloadWorker to remount (retry)
+  const [workerKey, setWorkerKey] = useState(0);
+  const retryCountRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const progressPct = Math.round(model.downloadProgress * 100);
-  const hasError = !!model.error;
+  // Cancel any pending retry when screen unmounts
+  useEffect(() => () => clearTimeout(retryTimerRef.current ?? undefined), []);
 
-  const getStatusLabel = () => {
-    if (hasError) return t('ttsScreen:statusError');
-    if (model.isReady) return t('ttsScreen:statusReady');
-    return `${t('ttsScreen:statusDownloading')} ${progressPct}%`;
+  const isDownloading = activeDownload !== null && downloadProgress < 1 && !downloadError;
+  const activeModelName = activeDownload?.modelName ?? null;
+
+  const handleDownload = (model: KokoroConfig) => {
+    retryCountRef.current = 0;
+    clearTimeout(retryTimerRef.current ?? undefined);
+    setDownloadError(null);
+    setDownloadProgress(0);
+    setActiveDownload(model);
+    setWorkerKey((k) => k + 1);
   };
 
-  const statusColor = hasError ? '#ef4444' : model.isReady ? '#22c55e' : tint;
+  const handleComplete = useCallback((modelName: string) => {
+    retryCountRef.current = 0;
+    persistDownloadedModel(modelName);
+    setDownloadedModels((prev) => [...new Set([...prev, modelName])]);
+    setDownloadProgress(1);
+  }, []);
 
-  const selectedModelOption = MODELS.find((m) => m.value === selectedModel) ?? MODELS[0];
+  // When "Already downloading" fires it means the ExpoResourceFetcher still has
+  // a background download in-flight from before the screen unmounted.
+  // Auto-retry with a fresh worker key every 3 s until the cache is warm.
+  const MAX_RETRIES = 15;
+  const handleError = useCallback((err: string) => {
+    if (err.includes('Already downloading') && retryCountRef.current < MAX_RETRIES) {
+      retryCountRef.current += 1;
+      retryTimerRef.current = setTimeout(() => {
+        setWorkerKey((k) => k + 1);
+      }, 3000);
+      return; // keep UI in "downloading" state, no error shown
+    }
+    retryCountRef.current = 0;
+    setDownloadError(err);
+    setActiveDownload(null);
+  }, []);
 
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
+
+      {/* Worker is only mounted when there's an active download.
+          key={workerKey} forces a fresh instance on every retry. */}
+      {activeDownload && (
+        <DownloadWorker
+          key={workerKey}
+          model={activeDownload}
+          onProgress={setDownloadProgress}
+          onComplete={handleComplete}
+          onError={handleError}
+        />
+      )}
+
       <ThemedView style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
@@ -73,79 +161,138 @@ export default function TTSDownloaderScreen() {
           </ThemedText>
         </View>
 
-        {/* Model Selection */}
+        {/* Model list */}
         <View style={styles.section}>
           <ThemedText type="defaultSemiBold" style={[styles.sectionLabel, { color: icon }]}>
             {translate('ttsScreen:modelLabel')}
           </ThemedText>
           <View style={styles.modelList}>
             {MODELS.map((m) => {
-              const selected = selectedModel === m.value;
+              const isDownloaded = downloadedModels.includes(m.value.modelName);
+              const isThisDownloading = activeModelName === m.value.modelName && isDownloading;
+
               return (
-                <TouchableOpacity
+                <ModelCard
                   key={m.labelKey}
-                  style={[
-                    styles.modelOption,
-                    { borderColor: selected ? tint : icon + '40' },
-                    selected && { backgroundColor: tint + '12' },
-                  ]}
-                  onPress={() => setSelectedModel(m.value)}
-                  activeOpacity={0.7}>
-                  <View style={[styles.radio, { borderColor: selected ? tint : icon }]}>
-                    {selected && <View style={[styles.radioDot, { backgroundColor: tint }]} />}
-                  </View>
-                  <View style={styles.modelInfo}>
-                    <ThemedText type="defaultSemiBold">{t(m.labelKey)}</ThemedText>
-                    <ThemedText style={[styles.modelSize, { color: icon }]}>{t(m.sizeKey)}</ThemedText>
-                  </View>
-                  {selected && model.isReady && (
-                    <MaterialIcons name="check-circle" size={20} color="#22c55e" />
-                  )}
-                </TouchableOpacity>
+                  label={t(m.labelKey)}
+                  size={t(m.sizeKey)}
+                  isDownloaded={isDownloaded}
+                  isDownloading={isThisDownloading}
+                  downloadProgress={isThisDownloading ? downloadProgress : 0}
+                  canDownload={!isDownloading}
+                  onDownload={() => handleDownload(m.value)}
+                  tint={tint}
+                  icon={icon}
+                />
               );
             })}
           </View>
         </View>
 
-        {/* Download Progress */}
-        <View style={styles.section}>
-          <ThemedText type="defaultSemiBold" style={[styles.sectionLabel, { color: icon }]}>
-            {translate('ttsScreen:downloadProgress')}
-          </ThemedText>
-          <View style={[styles.progressCard, { borderColor: icon + '30' }]}>
-            <View style={styles.progressHeader}>
-              <ThemedText type="defaultSemiBold">{t(selectedModelOption.labelKey)}</ThemedText>
-              <View style={[styles.statusBadge, { backgroundColor: statusColor + '20' }]}>
-                <ThemedText style={[styles.statusText, { color: statusColor }]}>
-                  {getStatusLabel()}
-                </ThemedText>
-              </View>
-            </View>
-            <View style={[styles.progressTrack, { backgroundColor: icon + '20' }]}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${model.isReady ? 100 : progressPct}%`,
-                    backgroundColor: statusColor,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Error Banner */}
-        {hasError && (
+        {/* Error banner */}
+        {downloadError && (
           <View style={[styles.errorBanner, { backgroundColor: '#ef444415', borderColor: '#ef4444' }]}>
             <MaterialIcons name="error-outline" size={16} color="#ef4444" />
-            <ThemedText style={styles.errorText}>{String(model.error)}</ThemedText>
+            <ThemedText style={styles.errorText}>{downloadError}</ThemedText>
+            <TouchableOpacity onPress={() => setDownloadError(null)} hitSlop={8}>
+              <MaterialIcons name="close" size={16} color="#ef4444" />
+            </TouchableOpacity>
           </View>
         )}
       </ThemedView>
     </>
   );
 }
+
+// ─── ModelCard ────────────────────────────────────────────────────────────────
+
+type ModelCardProps = {
+  label: string;
+  size: string;
+  isDownloaded: boolean;
+  isDownloading: boolean;
+  downloadProgress: number;
+  canDownload: boolean;
+  onDownload: () => void;
+  tint: string;
+  icon: string;
+};
+
+function ModelCard({
+  label,
+  size,
+  isDownloaded,
+  isDownloading,
+  downloadProgress,
+  canDownload,
+  onDownload,
+  tint,
+  icon,
+}: ModelCardProps) {
+  const progressPct = Math.round(downloadProgress * 100);
+
+  const borderColor = isDownloaded
+    ? '#22c55e'
+    : isDownloading
+      ? tint
+      : icon + '33';
+
+  const bgColor = isDownloaded
+    ? '#22c55e12'
+    : isDownloading
+      ? tint + '0d'
+      : 'transparent';
+
+  return (
+    <View style={[styles.card, { borderColor, backgroundColor: bgColor }]}>
+      <View style={styles.cardTop}>
+        {/* Left: icon + info */}
+        <View style={[styles.cardIcon, { backgroundColor: isDownloaded ? '#22c55e20' : tint + '18' }]}>
+          <MaterialIcons
+            name={isDownloaded ? 'check-circle' : 'record-voice-over'}
+            size={22}
+            color={isDownloaded ? '#22c55e' : tint}
+          />
+        </View>
+        <View style={styles.cardInfo}>
+          <ThemedText type="defaultSemiBold">{label}</ThemedText>
+          <ThemedText style={[styles.cardSize, { color: icon }]}>{size}</ThemedText>
+        </View>
+
+        {/* Right: status badge or download button */}
+        {isDownloaded ? (
+          <View style={[styles.badge, { backgroundColor: '#22c55e20' }]}>
+            <ThemedText style={[styles.badgeText, { color: '#22c55e' }]}>
+              {translate('ttsScreen:statusReady')}
+            </ThemedText>
+          </View>
+        ) : isDownloading ? (
+          <View style={[styles.badge, { backgroundColor: tint + '20' }]}>
+            <ThemedText style={[styles.badgeText, { color: tint }]}>{progressPct}%</ThemedText>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={[styles.downloadBtn, { backgroundColor: tint, opacity: canDownload ? 1 : 0.4 }]}
+            onPress={onDownload}
+            disabled={!canDownload}
+            activeOpacity={0.7}>
+            <MaterialIcons name="download" size={16} color="#fff" />
+            <ThemedText style={styles.downloadBtnText}>{translate('ttsScreen:download')}</ThemedText>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Progress bar — only visible while downloading */}
+      {isDownloading && (
+        <View style={[styles.progressTrack, { backgroundColor: icon + '20' }]}>
+          <View style={[styles.progressFill, { width: `${progressPct}%`, backgroundColor: tint }]} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   container: {
@@ -167,7 +314,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   section: {
-    marginBottom: 28,
     gap: 12,
   },
   sectionLabel: {
@@ -177,60 +323,60 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   modelList: {
-    gap: 10,
+    gap: 12,
   },
-  modelOption: {
+  // Card
+  card: {
+    borderRadius: 14,
+    borderWidth: 1.5,
+    padding: 14,
+    gap: 12,
+  },
+  cardTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1.5,
+    gap: 12,
   },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
+  cardIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  modelInfo: {
+  cardInfo: {
     flex: 1,
     gap: 2,
   },
-  modelSize: {
+  cardSize: {
     fontSize: 13,
     opacity: 0.7,
   },
-  progressCard: {
-    borderRadius: 14,
-    borderWidth: 1.5,
-    padding: 16,
-    gap: 14,
-  },
-  progressHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  statusBadge: {
-    paddingVertical: 4,
-    paddingHorizontal: 10,
+  badge: {
+    paddingVertical: 5,
+    paddingHorizontal: 12,
     borderRadius: 20,
   },
-  statusText: {
+  badgeText: {
     fontSize: 13,
     fontWeight: '600',
   },
+  downloadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+  },
+  downloadBtnText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  // Progress bar
   progressTrack: {
-    height: 6,
+    height: 5,
     borderRadius: 3,
     overflow: 'hidden',
   },
@@ -238,6 +384,7 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 3,
   },
+  // Error
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -245,6 +392,7 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 12,
     borderWidth: 1,
+    marginTop: 20,
   },
   errorText: {
     flex: 1,

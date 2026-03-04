@@ -26,6 +26,7 @@ const id: Translations = {
     statusReady: "Siap",
     statusDownloading: "Mengunduh",
     statusError: "Error",
+    download: "Unduh",
     modelSmall: "Kokoro Kecil",
     modelMedium: "Kokoro Sedang",
     modelSmallSize: "~60 MB",

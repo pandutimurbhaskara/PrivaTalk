@@ -24,6 +24,7 @@ const en = {
     statusReady: "Ready",
     statusDownloading: "Downloading",
     statusError: "Error",
+    download: "Download",
     modelSmall: "Kokoro Small",
     modelMedium: "Kokoro Medium",
     modelSmallSize: "~60 MB",

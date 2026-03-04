@@ -3,10 +3,16 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import 'react-native-reanimated';
+import { initExecutorch } from 'react-native-executorch';
+import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { initI18n } from '@/app/i18n';
 import { useSettingsStore } from '@/app/stores/use-settings-store';
+
+initExecutorch({
+  resourceFetcher: ExpoResourceFetcher,
+});
 
 export const unstable_settings = {
   anchor: '(tabs)',
