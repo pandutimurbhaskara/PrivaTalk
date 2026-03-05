@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,9 @@ import {
   KOKORO_VOICE_AF_HEART,
   useTextToSpeech,
   type KokoroConfig,
+  type VoiceConfig,
 } from 'react-native-executorch';
+import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 
 import { ThemedText } from '@/components/themed-text';
@@ -16,6 +18,24 @@ import { ThemedView } from '@/components/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { translate } from '@/app/i18n/translate';
 import { mmkv } from '@/app/stores/storage';
+
+async function cancelPendingDownloads(model: KokoroConfig, voice: VoiceConfig) {
+  const urls: string[] = [model.durationPredictorSource, model.synthesizerSource];
+  if (typeof voice.voiceSource === 'string') urls.push(voice.voiceSource);
+  const extra = voice.extra as { taggerSource?: string; lexiconSource?: string } | undefined;
+  if (extra?.taggerSource) urls.push(extra.taggerSource);
+  if (extra?.lexiconSource) urls.push(extra.lexiconSource);
+
+  for (const url of urls) {
+    if (ExpoResourceFetcher.downloads.has(url)) {
+      try {
+        await ExpoResourceFetcher.cancel(url);
+      } catch {
+        // ignore — may already be gone
+      }
+    }
+  }
+}
 
 // ─── MMKV helpers ────────────────────────────────────────────────────────────
 
@@ -51,8 +71,6 @@ const MODELS: ModelOption[] = [
 ];
 
 // ─── Download worker ──────────────────────────────────────────────────────────
-// Only mounted when the user explicitly triggers a download.
-// Holds the hook so it never auto-starts without user intent.
 
 type WorkerProps = {
   model: KokoroConfig;
@@ -92,44 +110,26 @@ export default function TTSDownloaderScreen() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   // Incrementing this key forces DownloadWorker to remount (retry)
   const [workerKey, setWorkerKey] = useState(0);
-  const retryCountRef = useRef(0);
-  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Cancel any pending retry when screen unmounts
-  useEffect(() => () => clearTimeout(retryTimerRef.current ?? undefined), []);
 
   const isDownloading = activeDownload !== null && downloadProgress < 1 && !downloadError;
   const activeModelName = activeDownload?.modelName ?? null;
 
-  const handleDownload = (model: KokoroConfig) => {
-    retryCountRef.current = 0;
-    clearTimeout(retryTimerRef.current ?? undefined);
+  // Cancel any lingering downloads before starting fresh, then mount the worker.
+  const handleDownload = useCallback(async (model: KokoroConfig) => {
     setDownloadError(null);
     setDownloadProgress(0);
+    await cancelPendingDownloads(model, KOKORO_VOICE_AF_HEART);
     setActiveDownload(model);
     setWorkerKey((k) => k + 1);
-  };
+  }, []);
 
   const handleComplete = useCallback((modelName: string) => {
-    retryCountRef.current = 0;
     persistDownloadedModel(modelName);
     setDownloadedModels((prev) => [...new Set([...prev, modelName])]);
     setDownloadProgress(1);
   }, []);
 
-  // When "Already downloading" fires it means the ExpoResourceFetcher still has
-  // a background download in-flight from before the screen unmounted.
-  // Auto-retry with a fresh worker key every 3 s until the cache is warm.
-  const MAX_RETRIES = 15;
   const handleError = useCallback((err: string) => {
-    if (err.includes('Already downloading') && retryCountRef.current < MAX_RETRIES) {
-      retryCountRef.current += 1;
-      retryTimerRef.current = setTimeout(() => {
-        setWorkerKey((k) => k + 1);
-      }, 3000);
-      return; // keep UI in "downloading" state, no error shown
-    }
-    retryCountRef.current = 0;
     setDownloadError(err);
     setActiveDownload(null);
   }, []);
