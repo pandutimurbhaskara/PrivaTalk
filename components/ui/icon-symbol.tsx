@@ -20,6 +20,7 @@ const MAPPING = {
   'chevron.right': 'chevron-right',
   'gearshape.fill': 'settings',
   'cpu': 'memory',
+  'mic.fill': 'mic',
 } as IconMapping;
 
 /**

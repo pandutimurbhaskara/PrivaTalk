@@ -20,7 +20,8 @@ import { translate } from '@/app/i18n/translate';
 import { mmkv } from '@/app/stores/storage';
 
 async function cancelPendingDownloads(model: KokoroConfig, voice: VoiceConfig) {
-  const urls: string[] = [model.durationPredictorSource, model.synthesizerSource];
+  const urls: string[] = [model.durationPredictorSource, model.synthesizerSource]
+    .filter((u): u is string => typeof u === 'string');
   if (typeof voice.voiceSource === 'string') urls.push(voice.voiceSource);
   const extra = voice.extra as { taggerSource?: string; lexiconSource?: string } | undefined;
   if (extra?.taggerSource) urls.push(extra.taggerSource);
