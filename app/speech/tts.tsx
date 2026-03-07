@@ -99,9 +99,7 @@ export default function TTSScreen() {
   // Set up audio session once
   useEffect(() => {
     AudioManager.setAudioSessionOptions({
-      iosCategory: 'playAndRecord',
-      iosMode: 'spokenAudio',
-      iosOptions: ['defaultToSpeaker'],
+      iosCategory: 'playback',
     });
     audioCtxRef.current = new AudioContext({ sampleRate: 24000 });
     audioCtxRef.current.suspend();
