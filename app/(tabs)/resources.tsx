@@ -15,6 +15,13 @@ const RESOURCE_ITEMS = [
     icon: 'record-voice-over' as const,
     route: '/resources/tts',
   },
+  {
+    key: 'llm',
+    titleKey: 'resourcesScreen:languageModel',
+    descriptionKey: 'resourcesScreen:languageModelDescription',
+    icon: 'smart-toy' as const,
+    route: '/resources/llm',
+  },
 ] as const;
 
 export default function ResourcesScreen() {
