@@ -37,6 +37,7 @@ export default function RootLayout() {
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+        <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="resources/tts" options={{ headerShown: false }} />
         <Stack.Screen name="resources/llm" options={{ headerShown: false }} />
         <Stack.Screen name="speech/tts" options={{ headerShown: false }} />

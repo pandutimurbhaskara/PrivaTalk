@@ -21,6 +21,7 @@ const MAPPING = {
   'gearshape.fill': 'settings',
   'cpu': 'memory',
   'mic.fill': 'mic',
+  'bubble.left.fill': 'chat',
 } as IconMapping;
 
 /**
