@@ -22,6 +22,13 @@ const RESOURCE_ITEMS = [
     icon: 'smart-toy' as const,
     route: '/resources/llm',
   },
+  {
+    key: 'stt',
+    titleKey: 'resourcesScreen:speechToText',
+    descriptionKey: 'resourcesScreen:speechToTextDescription',
+    icon: 'mic' as const,
+    route: '/resources/stt',
+  },
 ] as const;
 
 export default function ResourcesScreen() {
