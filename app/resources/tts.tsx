@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -162,6 +162,7 @@ export default function TTSDownloaderScreen() {
           </ThemedText>
         </View>
 
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         {/* Model list */}
         <View style={styles.section}>
           <ThemedText type="defaultSemiBold" style={[styles.sectionLabel, { color: icon }]}>
@@ -200,6 +201,7 @@ export default function TTSDownloaderScreen() {
             </TouchableOpacity>
           </View>
         )}
+        </ScrollView>
       </ThemedView>
     </>
   );
@@ -300,6 +302,9 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingTop: 60,
     paddingHorizontal: 24,
+  },
+  scrollContent: {
+    paddingBottom: 40,
   },
   header: {
     flexDirection: 'row',

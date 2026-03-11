@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -180,44 +180,46 @@ export default function LLMDownloaderScreen() {
           </ThemedText>
         </View>
 
-        {/* Model list */}
-        <View style={styles.section}>
-          <ThemedText type="defaultSemiBold" style={[styles.sectionLabel, { color: icon }]}>
-            {translate('llmScreen:modelLabel')}
-          </ThemedText>
-          <View style={styles.modelList}>
-            {MODELS.map((m) => {
-              const isDownloaded = downloadedModels.includes(m.value.modelName);
-              const isThisDownloading = activeModelName === m.value.modelName && isDownloading;
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+          {/* Model list */}
+          <View style={styles.section}>
+            <ThemedText type="defaultSemiBold" style={[styles.sectionLabel, { color: icon }]}>
+              {translate('llmScreen:modelLabel')}
+            </ThemedText>
+            <View style={styles.modelList}>
+              {MODELS.map((m) => {
+                const isDownloaded = downloadedModels.includes(m.value.modelName);
+                const isThisDownloading = activeModelName === m.value.modelName && isDownloading;
 
-              return (
-                <ModelCard
-                  key={m.labelKey}
-                  label={t(m.labelKey)}
-                  size={t(m.sizeKey)}
-                  isDownloaded={isDownloaded}
-                  isDownloading={isThisDownloading}
-                  downloadProgress={isThisDownloading ? downloadProgress : 0}
-                  canDownload={!isDownloading}
-                  onDownload={() => handleDownload(m.value)}
-                  tint={tint}
-                  icon={icon}
-                />
-              );
-            })}
+                return (
+                  <ModelCard
+                    key={m.labelKey}
+                    label={t(m.labelKey)}
+                    size={t(m.sizeKey)}
+                    isDownloaded={isDownloaded}
+                    isDownloading={isThisDownloading}
+                    downloadProgress={isThisDownloading ? downloadProgress : 0}
+                    canDownload={!isDownloading}
+                    onDownload={() => handleDownload(m.value)}
+                    tint={tint}
+                    icon={icon}
+                  />
+                );
+              })}
+            </View>
           </View>
-        </View>
 
-        {/* Error banner */}
-        {downloadError && (
-          <View style={[styles.errorBanner, { backgroundColor: '#ef444415', borderColor: '#ef4444' }]}>
-            <MaterialIcons name="error-outline" size={16} color="#ef4444" />
-            <ThemedText style={styles.errorText}>{downloadError}</ThemedText>
-            <TouchableOpacity onPress={() => setDownloadError(null)} hitSlop={8}>
-              <MaterialIcons name="close" size={16} color="#ef4444" />
-            </TouchableOpacity>
-          </View>
-        )}
+          {/* Error banner */}
+          {downloadError && (
+            <View style={[styles.errorBanner, { backgroundColor: '#ef444415', borderColor: '#ef4444' }]}>
+              <MaterialIcons name="error-outline" size={16} color="#ef4444" />
+              <ThemedText style={styles.errorText}>{downloadError}</ThemedText>
+              <TouchableOpacity onPress={() => setDownloadError(null)} hitSlop={8}>
+                <MaterialIcons name="close" size={16} color="#ef4444" />
+              </TouchableOpacity>
+            </View>
+          )}
+        </ScrollView>
       </ThemedView>
     </>
   );
@@ -315,6 +317,9 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingTop: 60,
     paddingHorizontal: 24,
+  },
+  scrollContent: {
+    paddingBottom: 40,
   },
   header: {
     flexDirection: 'row',
