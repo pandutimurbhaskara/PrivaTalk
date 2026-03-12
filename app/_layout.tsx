@@ -42,6 +42,7 @@ export default function RootLayout() {
         <Stack.Screen name="resources/llm" options={{ headerShown: false }} />
         <Stack.Screen name="resources/stt" options={{ headerShown: false }} />
         <Stack.Screen name="speech/tts" options={{ headerShown: false }} />
+        <Stack.Screen name="speech/stt" options={{ headerShown: false }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>

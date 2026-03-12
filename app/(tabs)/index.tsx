@@ -31,7 +31,7 @@ const SPEECH_ITEMS: SpeechItem[] = [
     descriptionKey: 'speechScreen:sttDescription',
     icon: 'mic',
     route: '/speech/stt',
-    available: false,
+    available: true,
   },
 ];
 
