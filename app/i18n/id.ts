@@ -85,6 +85,10 @@ const id: Translations = {
     noPermission: "Izin mikrofon ditolak. Aktifkan di Pengaturan.",
     sessionError: "Tidak dapat memulai sesi audio.",
     recordError: "Error rekaman",
+    languageLabel: "Bahasa",
+    langAuto: "Otomatis",
+    showAll: "Tampilkan semua",
+    showLess: "Tampilkan lebih sedikit",
   },
   sttScreen: {
     title: "Suara ke Teks",

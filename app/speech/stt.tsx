@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useSpeechToText, type SpeechToTextModelConfig, type TranscriptionResult } from 'react-native-executorch';
+import { useSpeechToText, type SpeechToTextLanguage, type SpeechToTextModelConfig, type TranscriptionResult } from 'react-native-executorch';
 import { AudioContext, AudioManager, AudioRecorder } from 'react-native-audio-api';
 import * as FileSystem from 'expo-file-system/legacy';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -27,6 +27,93 @@ import {
   STT_MODEL_LABELS,
   getDownloadedSTTModels,
 } from '@/app/stores/stt-models';
+
+// ─── Language data ────────────────────────────────────────────────────────────
+
+type LangOption = { code: SpeechToTextLanguage; label: string };
+
+// Most common first, rest alphabetically
+const COMMON_LANGUAGES: LangOption[] = [
+  { code: 'en', label: 'English' },
+  { code: 'zh', label: 'Chinese' },
+  { code: 'id', label: 'Indonesian' },
+  { code: 'es', label: 'Spanish' },
+  { code: 'fr', label: 'French' },
+  { code: 'de', label: 'German' },
+  { code: 'ja', label: 'Japanese' },
+  { code: 'ko', label: 'Korean' },
+  { code: 'pt', label: 'Portuguese' },
+  { code: 'hi', label: 'Hindi' },
+  { code: 'ar', label: 'Arabic' },
+  { code: 'ru', label: 'Russian' },
+];
+
+const ALL_LANGUAGES: LangOption[] = [
+  ...COMMON_LANGUAGES,
+  { code: 'af', label: 'Afrikaans' },
+  { code: 'sq', label: 'Albanian' },
+  { code: 'hy', label: 'Armenian' },
+  { code: 'az', label: 'Azerbaijani' },
+  { code: 'eu', label: 'Basque' },
+  { code: 'be', label: 'Belarusian' },
+  { code: 'bn', label: 'Bengali' },
+  { code: 'bs', label: 'Bosnian' },
+  { code: 'bg', label: 'Bulgarian' },
+  { code: 'my', label: 'Burmese' },
+  { code: 'ca', label: 'Catalan' },
+  { code: 'hr', label: 'Croatian' },
+  { code: 'cs', label: 'Czech' },
+  { code: 'da', label: 'Danish' },
+  { code: 'nl', label: 'Dutch' },
+  { code: 'et', label: 'Estonian' },
+  { code: 'fi', label: 'Finnish' },
+  { code: 'gl', label: 'Galician' },
+  { code: 'ka', label: 'Georgian' },
+  { code: 'el', label: 'Greek' },
+  { code: 'gu', label: 'Gujarati' },
+  { code: 'ht', label: 'Haitian Creole' },
+  { code: 'he', label: 'Hebrew' },
+  { code: 'hu', label: 'Hungarian' },
+  { code: 'is', label: 'Icelandic' },
+  { code: 'it', label: 'Italian' },
+  { code: 'kn', label: 'Kannada' },
+  { code: 'kk', label: 'Kazakh' },
+  { code: 'km', label: 'Khmer' },
+  { code: 'lo', label: 'Lao' },
+  { code: 'lv', label: 'Latvian' },
+  { code: 'lt', label: 'Lithuanian' },
+  { code: 'mk', label: 'Macedonian' },
+  { code: 'mg', label: 'Malagasy' },
+  { code: 'ms', label: 'Malay' },
+  { code: 'ml', label: 'Malayalam' },
+  { code: 'mt', label: 'Maltese' },
+  { code: 'mr', label: 'Marathi' },
+  { code: 'ne', label: 'Nepali' },
+  { code: 'no', label: 'Norwegian' },
+  { code: 'fa', label: 'Persian' },
+  { code: 'pl', label: 'Polish' },
+  { code: 'pa', label: 'Punjabi' },
+  { code: 'ro', label: 'Romanian' },
+  { code: 'sr', label: 'Serbian' },
+  { code: 'si', label: 'Sinhala' },
+  { code: 'sk', label: 'Slovak' },
+  { code: 'sl', label: 'Slovenian' },
+  { code: 'su', label: 'Sundanese' },
+  { code: 'sw', label: 'Swahili' },
+  { code: 'sv', label: 'Swedish' },
+  { code: 'tl', label: 'Tagalog' },
+  { code: 'tg', label: 'Tajik' },
+  { code: 'ta', label: 'Tamil' },
+  { code: 'te', label: 'Telugu' },
+  { code: 'th', label: 'Thai' },
+  { code: 'tr', label: 'Turkish' },
+  { code: 'uk', label: 'Ukrainian' },
+  { code: 'ur', label: 'Urdu' },
+  { code: 'uz', label: 'Uzbek' },
+  { code: 'vi', label: 'Vietnamese' },
+  { code: 'cy', label: 'Welsh' },
+  { code: 'yi', label: 'Yiddish' },
+];
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -49,6 +136,8 @@ export default function STTScreen() {
   );
   const [mode, setMode] = useState<Mode>('mic');
   const [audioURL, setAudioURL] = useState('');
+  const [selectedLanguage, setSelectedLanguage] = useState<SpeechToTextLanguage | undefined>(undefined);
+  const [showAllLangs, setShowAllLangs] = useState(false);
   const [transcription, setTranscription] = useState<TranscriptionResult | null>(null);
   const [liveText, setLiveText] = useState('');
   const [isLive, setIsLive] = useState(false);
@@ -130,7 +219,7 @@ export default function STTScreen() {
     let accSegments: TranscriptionResult['segments'] = [];
 
     try {
-      const streamIter = model.stream({});
+      const streamIter = model.stream({ language: selectedLanguage });
       for await (const { committed, nonCommitted } of streamIter) {
         if (!isRecordingRef.current) break;
         if (committed.text) accText += committed.text;
@@ -179,7 +268,7 @@ export default function STTScreen() {
       const waveform = decoded.getChannelData(0);
 
       const start = Date.now();
-      const result = await model.transcribe(waveform, {});
+      const result = await model.transcribe(waveform, { language: selectedLanguage });
       setTranscriptionMs(Date.now() - start);
       setTranscription(result);
     } catch (e) {
@@ -275,11 +364,66 @@ export default function STTScreen() {
                         setSelectedModel(m);
                         setTranscription(null);
                         setLiveText('');
+                        if (!m.isMultilingual) setSelectedLanguage(undefined);
                       }}
                       disabled={isWorking}
                       activeOpacity={0.7}>
                       <ThemedText style={[styles.chipText, { color: selected ? '#fff' : text }]}>
                         {STT_MODEL_LABELS[m.modelName] ?? m.modelName}
+                      </ThemedText>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+
+          {/* Language picker — only for multilingual models */}
+          {hasModels && selectedModel.isMultilingual && (
+            <View style={styles.langSection}>
+              <View style={styles.langHeader}>
+                <ThemedText style={[styles.sectionLabel, { color: icon }]}>
+                  {t('sttUsageScreen:languageLabel')}
+                </ThemedText>
+                <TouchableOpacity onPress={() => setShowAllLangs((v) => !v)} hitSlop={8}>
+                  <ThemedText style={[styles.langToggle, { color: tint }]}>
+                    {showAllLangs ? t('sttUsageScreen:showLess') : t('sttUsageScreen:showAll')}
+                  </ThemedText>
+                </TouchableOpacity>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                {/* Auto-detect chip */}
+                <TouchableOpacity
+                  style={[
+                    styles.chip,
+                    selectedLanguage === undefined
+                      ? { backgroundColor: tint, borderColor: tint }
+                      : { borderColor: icon + '40' },
+                  ]}
+                  onPress={() => setSelectedLanguage(undefined)}
+                  disabled={isWorking}
+                  activeOpacity={0.7}>
+                  <ThemedText style={[styles.chipText, { color: selectedLanguage === undefined ? '#fff' : text }]}>
+                    {t('sttUsageScreen:langAuto')}
+                  </ThemedText>
+                </TouchableOpacity>
+
+                {(showAllLangs ? ALL_LANGUAGES : COMMON_LANGUAGES).map((lang) => {
+                  const selected = selectedLanguage === lang.code;
+                  return (
+                    <TouchableOpacity
+                      key={lang.code}
+                      style={[
+                        styles.chip,
+                        selected
+                          ? { backgroundColor: tint, borderColor: tint }
+                          : { borderColor: icon + '40' },
+                      ]}
+                      onPress={() => setSelectedLanguage(lang.code)}
+                      disabled={isWorking}
+                      activeOpacity={0.7}>
+                      <ThemedText style={[styles.chipText, { color: selected ? '#fff' : text }]}>
+                        {lang.label}
                       </ThemedText>
                     </TouchableOpacity>
                   );
@@ -471,6 +615,13 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   chipText: { fontSize: 13, fontWeight: '600' },
+  langSection: { marginHorizontal: 24, marginBottom: 16, gap: 8 },
+  langHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  langToggle: { fontSize: 12, fontWeight: '600' },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',

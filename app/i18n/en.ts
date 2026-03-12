@@ -83,6 +83,10 @@ const en = {
     noPermission: "Microphone permission denied. Please enable it in Settings.",
     sessionError: "Could not start audio session.",
     recordError: "Recording error",
+    languageLabel: "Language",
+    langAuto: "Auto",
+    showAll: "Show all",
+    showLess: "Show less",
   },
   sttScreen: {
     title: "Speech to Text",
